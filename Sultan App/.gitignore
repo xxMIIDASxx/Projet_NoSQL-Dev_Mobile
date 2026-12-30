@@ -1,0 +1,30 @@
+# Dépendances & caches
+node_modules/
+.expo/
+dist-check/
+.expo-shared/
+
+# Secrets & configuration locale
+.env
+.env.docker
+.env.local
+*.local
+
+# Builds natifs
+mobile/android/build/
+mobile/android/app/build/
+mobile/android/.gradle/
+mobile/android/.cxx/
+mobile/android/app/.cxx/
+mobile/android/local.properties
+mobile/android/app/release/
+*.aab
+*.apk
+!dist/*.apk
+
+# Divers
+.DS_Store
+Thumbs.db
+*.log
+logs/
+coverage/

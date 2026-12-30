@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sultan Tea — All Products (MAD)</title>
+  <style>
+    :root {
+      --bg: #f7f5f0;
+      --surface: #ffffff;
+      --ink: #1e2421;
+      --muted: #5f6963;
+      --accent: #1f5c43;
+      --accent-soft: #e6f0eb;
+      --sale: #9e2a2b;
+      --border: #e2ddd3;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+    }
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 22px 20px;
+    }
+    .wrap { max-width: 1200px; margin: 0 auto; }
+    h1 { margin: 0 0 6px; font-size: 1.7rem; }
+    .sub { margin: 0; color: var(--muted); font-size: 0.95rem; }
+    .toolbar {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 0.88rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .toolbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .btn {
+      display: inline-block;
+      padding: 7px 12px;
+      border-radius: 7px;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+      border: none;
+      text-decoration: none;
+    }
+    .btn.secondary {
+      background: #fff;
+      color: var(--accent);
+      border: 1px solid var(--accent);
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 20px 0;
+    }
+    .controls input, .controls select {
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 0.95rem;
+    }
+    .controls input { flex: 1 1 240px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+      gap: 16px;
+      padding-bottom: 48px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .thumb {
+      aspect-ratio: 1 / 1;
+      background: #fff;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      text-align: center;
+      color: var(--accent);
+      font-weight: 600;
+      font-size: 0.9rem;
+      position: relative;
+    }
+    .thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+    .badge {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      background: var(--sale);
+      color: #fff;
+      z-index: 1;
+    }
+    .badge.soldout { background: #4a524d; }
+    .body {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1;
+    }
+    .cat {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+    .title { margin: 0; font-size: 1rem; line-height: 1.3; }
+    .title a { color: inherit; text-decoration: none; }
+    .title a:hover { color: var(--accent); text-decoration: underline; }
+    .meta { font-size: 0.82rem; color: var(--muted); }
+    .price-row {
+      margin-top: auto;
+      padding-top: 8px;
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 1.05rem;
+    }
+    .sale-price { color: var(--sale); }
+    .regular-price {
+      color: var(--muted);
+      font-weight: 400;
+      text-decoration: line-through;
+      font-size: 0.85rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <h1>Sultan Tea — Full Catalog</h1>
+      <p class="sub">All prices in Moroccan Dirham (MAD)</p>
+      <div class="toolbar">
+        <span id="status">Fetching product photos from sultantea.com...</span>
+        <div class="toolbar-actions">
+          <a class="btn secondary" href="https://sultantea.com/collections/all/products.json?limit=250" target="_blank" rel="noopener">1. Open JSON</a>
+          <label class="btn" for="jsonFile">2. Load products.json</label>
+          <input id="jsonFile" type="file" accept=".json,application/json" hidden />
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="controls">
+      <input id="search" type="search" placeholder="Search products..." aria-label="Search products" />
+      <select id="category" aria-label="Filter by category">
+        <option value="all">All categories</option>
+        <option value="Green Tea">Green Tea</option>
+        <option value="Infusions">Infusions</option>
+        <option value="Iced Tea">Iced Tea</option>
+        <option value="Black Tea">Black Tea</option>
+        <option value="Packs & Extras">Packs & Extras</option>
+      </select>
+      <select id="stock" aria-label="Filter by availability">
+        <option value="all">All availability</option>
+        <option value="in">In stock</option>
+        <option value="sale">On sale</option>
+        <option value="out">Sold out</option>
+      </select>
+    </div>
+    <div id="grid" class="grid"></div>
+  </main>
+
+  <script>
+    const MAD_RATE = 10.80;
+
+    let PRODUCTS = [
+      { name: "Authentic Moroccan Tea", category: "Green Tea", mad: 32.29, regularMad: null, variant: "20 sachets", status: "in", image: "", url: "https://sultantea.com/en/products/authentique-the-marocain-20s" },
+      { name: "Dried Whole Mint Leaves", category: "Infusions", mad: 25.81, regularMad: null, variant: "Default Title", status: "out", image: "", url: "https://sultantea.com/en/collections/all" },
+      { name: "Ginger Iced Tea - 33 cl", category: "Iced Tea", mad: 8.53, regularMad: 15.01, variant: "33 cl", status: "sale", image: "", url: "https://sultantea.com/en/products/ice-tea-ginger-33cl" },
+      { name: "Ice Tea Ginger - Pack", category: "Iced Tea", mad: 60.59, regularMad: 80.89, variant: "Pack", status: "sale", image: "", url: "https://sultantea.com/en/collections/all" },
+      { name: "Peach Iced Tea - 33 cl", category: "Iced Tea", mad: 8.53, regularMad: 15.01, variant: "33 cl", status: "sale", image: "", url: "https://sultantea.com/en/collections/all" },
+      { name: "Ice Tea Peach - Pack", category: "Iced Tea", mad: 60.59, regularMad: 80.89, variant: "Pack", status: "sale", image: "", url: "https://sultantea.com/en/collections/all" },
+      { name: "Pink Apple Iced Tea - 33 cl", category: "Iced Tea", mad: 8.53, regularMad: 15.01, variant: "33 cl", status: "sale", image: "", url: "https://sultantea.com/en/collections/all" },
+      { name: "Ice Tea Pink Apple - Pack", category: "Iced Tea", mad: 60.59, regularMad: 80.89, variant: "Pack", status: "sale", image: "", url: "https://sultantea.com/en/collections/all" },
+      { name: "Tropical Ice Tea - 33 cl", category: "Iced Tea", mad: 8.53, regularMad: 15.01, variant: "33 cl", status: "sale", image: "", url: "https://sultantea.com/en/collections/all" },
+      { name: "Ice Tea Tropical - Pack", category: "Iced Tea", mad: 60.59, regularMad: 80.89, variant: "Pack", status: "sale", image: "", url: "https://sultantea.com/en/collections/all" },
+      { name: "After-Meal Infusion", category: "Infusions", mad: 32.29, regularMad: null, variant: "Default Title", status: "in", image: "", url: "https://sultantea.com/en/collections/all" },
+      { name: "Goodnight Infusion", category: "Infusions", mad: 32.29, regularMad: null, variant: "Default Title", status: "in", image: "", url: "https://sultantea.com/en/collections/all" },
+      { name: "Energy Infusion", category: "Infusions", mad: 32.29, regularMad: null, variant: "Default Title", status: "in", image: "", url: "https://sultantea.com/en/collections/all" },
+      { name: "Relaxing Break Infusion", category: "Infusions", mad: 32.29, regularMad: null, variant: "Default Title", status: "in", image: "", url: "https://sultantea.com/en/collections/all" },
+      { name: "Pure Ginger Infusion", category: "Infusions", mad: 32.29, regularMad: null, variant: "20 sachets", status: "in", image: "", url: "https://sultantea.com/en/products/infusion-pur-gingembre-20s" },
+      { name: "Pure Oregano Infusion", category: "Infusions", mad: 30.13, regularMad: null, variant: "Default Title", status: "in", image: "", url: "https://sultantea.com/en/collections/all" },
+      { name: "Pure Chamomile Infusion", category: "Infusions", mad: 32.29, regularMad: null, variant: "Default Title", status: "in", image: "", url: "https://sultantea.com/en/collections/all" },
+      { name: "Pure Hibiscus Infusion", category: "Infusions", mad: 32.29, regularMad: null, variant: "Default Title", status: "in", image: "", url: "https://sultantea.com/en/collections/all" },
+      { name: "Pure Mint Infusion", category: "Infusions", mad: 32.29, regularMad: null, variant: "Default Title", status: "in", image: "", url: "https://sultantea.com/en/collections/all" },
+      { name: "Pure Rosemary Infusion", category: "Infusions", mad: 32.29, regularMad: null, variant: "Default Title", status: "in", image: "", url: "https://sultantea.com/en/collections/all" },
+      { name: "Pure Verbena Infusion", category: "Infusions", mad: 32.29, regularMad: null, variant: "Default Title", status: "in", image: "", url: "https://sultantea.com/en/collections/all" },
+      { name: "Silhouette Infusion", category: "Infusions", mad: 32.29, regularMad: null, variant: "Default Title", status: "in", image: "", url: "https://sultantea.com/en/collections/all" },
+      { name: "Chaara 4011 tea pack + 1 free glass", category: "Packs & Extras", mad: 78.73, regularMad: null, variant: "2 x 200g + glass", status: "in", image: "", url: "https://sultantea.com/en/products/pack-the-sultan-equipe-maroc-2-chaara-4011-200g-plus-1-verre-offert" },
+      { name: "Ambar and Orange Blossom Discovery Pack", category: "Packs & Extras", mad: 56.05, regularMad: null, variant: "Default Title", status: "in", image: "", url: "https://sultantea.com/en/collections/all" },
+      { name: "Ingot Sugar", category: "Packs & Extras", mad: 33.37, regularMad: null, variant: "Default Title", status: "in", image: "", url: "https://sultantea.com/en/collections/all" },
+      { name: "Black Tea", category: "Black Tea", mad: 32.29, regularMad: null, variant: "25 sachets", status: "in", image: "", url: "https://sultantea.com/en/collections/all" },
+      { name: "Green Tea with Oregano", category: "Green Tea", mad: 32.29, regularMad: null, variant: "Default Title", status: "in", image: "", url: "https://sultantea.com/en/collections/all" },
+      { name: "Ambar Green Tea", category: "Green Tea", mad: 32.29, regularMad: null, variant: "25 sachets", status: "in", image: "", url: "https://sultantea.com/en/collections/all" },
+      { name: "Jasmine Green Tea", category: "Green Tea", mad: 32.29, regularMad: null, variant: "Default Title", status: "in", image: "", url: "https://sultantea.com/en/collections/all" },
+      { name: "Chaara Chunmee Green Tea 9371", category: "Green Tea", mad: 35.53, regularMad: null, variant: "Default Title", status: "in", image: "", url: "https://sultantea.com/en/collections/all" },
+      { name: "Jasmine Chunmee Green Tea", category: "Green Tea", mad: 34.45, regularMad: null, variant: "Default Title", status: "out", image: "", url: "https://sultantea.com/en/collections/all" },
+      { name: "Chunmee Chaara Green Tea 4011", category: "Green Tea", mad: 42.01, regularMad: null, variant: "200g", status: "in", image: "", url: "https://sultantea.com/en/products/chaara-4011-500g" },
+      { name: "Chunmee Extra Al Bahia Oro Green Tea", category: "Green Tea", mad: 80.89, regularMad: null, variant: "Default Title", status: "in", image: "", url: "https://sultantea.com/en/collections/all" },
+      { name: "Al Atik Premium Chunmee Green Tea", category: "Green Tea", mad: 46.33, regularMad: null, variant: "200g", status: "in", image: "", url: "https://sultantea.com/en/collections/all" },
+      { name: "Taragalte Premium Chunmee Green Tea", category: "Green Tea", mad: 37.69, regularMad: null, variant: "200g", status: "in", image: "", url: "https://sultantea.com/en/collections/all" },
+      { name: "Al Ambar Gunpowder Green Tea", category: "Green Tea", mad: 77.65, regularMad: null, variant: "500g", status: "in", image: "", url: "https://sultantea.com/en/products/al-ambar-500g" },
+      { name: "Gunpowder Green Tea Al Ambar +10%", category: "Green Tea", mad: 36.61, regularMad: null, variant: "Default Title", status: "out", image: "", url: "https://sultantea.com/en/collections/all" },
+      { name: "Al Assala Gunpowder Green Tea", category: "Green Tea", mad: 39.85, regularMad: null, variant: "Default Title", status: "out", image: "", url: "https://sultantea.com/en/collections/all" },
+      { name: "Al Jawhar Gunpowder Green Tea", category: "Green Tea", mad: 77.65, regularMad: null, variant: "500g", status: "in", image: "", url: "https://sultantea.com/en/collections/all" },
+      { name: "Ambar Gunpowder Green Tea with Mint", category: "Green Tea", mad: 34.45, regularMad: null, variant: "Default Title", status: "in", image: "", url: "https://sultantea.com/en/collections/all" },
+      { name: "Ambar Gunpowder Green Tea with Oregano", category: "Green Tea", mad: 34.45, regularMad: null, variant: "Default Title", status: "in", image: "", url: "https://sultantea.com/en/collections/all" },
+      { name: "Ambar Gunpowder Green Tea with Flowers", category: "Green Tea", mad: 34.45, regularMad: null, variant: "Default Title", status: "in", image: "", url: "https://sultantea.com/en/collections/all" },
+      { name: "Amber Jasmine Gunpowder Green Tea", category: "Green Tea", mad: 34.45, regularMad: null, variant: "Default Title", status: "in", image: "", url: "https://sultantea.com/en/collections/all" },
+      { name: "Ambar Gunpowder Green Tea with Orange Blossom", category: "Green Tea", mad: 34.45, regularMad: null, variant: "Default Title", status: "in", image: "", url: "https://sultantea.com/en/collections/all" },
+      { name: "Mogador Gunpowder Green Tea", category: "Green Tea", mad: 25.81, regularMad: null, variant: "Default Title", status: "in", image: "", url: "https://sultantea.com/en/collections/all" },
+      { name: "Najma Gunpowder Green Tea", category: "Green Tea", mad: 23.22, regularMad: null, variant: "Default Title", status: "in", image: "", url: "https://sultantea.com/en/collections/all" },
+      { name: "Green Tea with Mint and Sage", category: "Green Tea", mad: 32.29, regularMad: null, variant: "Default Title", status: "in", image: "", url: "https://sultantea.com/en/collections/all" },
+      { name: "Verveine Feuilles de Marrakech Bocal", category: "Infusions", mad: 31.21, regularMad: null, variant: "Default Title", status: "in", image: "", url: "https://sultantea.com/en/collections/all" }
+    ];
+
+    const grid = document.getElementById("grid");
+    const searchEl = document.getElementById("search");
+    const catEl = document.getElementById("category");
+    const stockEl = document.getElementById("stock");
+    const statusEl = document.getElementById("status");
+    const jsonFileEl = document.getElementById("jsonFile");
+
+    function formatMAD(madValue) {
+      return Number(madValue).toFixed(2) + " MAD";
+    }
+
+    function guessCategory(title, productType = "") {
+      const s = (title + " " + productType).toLowerCase();
+      if (s.includes("ice tea") || s.includes("iced tea")) return "Iced Tea";
+      if (s.includes("black tea") || s.includes("thé noir")) return "Black Tea";
+      if (s.includes("pack") || s.includes("sugar") || s.includes("sucre")) return "Packs & Extras";
+      if (s.includes("infusion") || s.includes("verbena") || s.includes("verveine") || s.includes("mint leaves") || s.includes("chamomile") || s.includes("hibiscus") || s.includes("rosemary")) return "Infusions";
+      return "Green Tea";
+    }
+
+    function applyShopifyJson(remoteProducts) {
+      if (!Array.isArray(remoteProducts) || !remoteProducts.length) return false;
+      PRODUCTS = remoteProducts.map(p => {
+        const v = (p.variants && p.variants[0]) || {};
+        const rawPrice = parseFloat(v.price) || 0;
+        const rawCompare = parseFloat(v.compare_at_price) || null;
+        const available = p.variants ? p.variants.some(x => x.available) : true;
+        const onSale = rawCompare && rawCompare > rawPrice;
+        return {
+          name: p.title,
+          category: guessCategory(p.title, p.product_type),
+          mad: +(rawPrice * MAD_RATE).toFixed(2),
+          regularMad: onSale ? +(rawCompare * MAD_RATE).toFixed(2) : null,
+          variant: v.title || "Default Title",
+          status: !available ? "out" : onSale ? "sale" : "in",
+          image: (p.images && p.images[0] && p.images[0].src) || "",
+          url: p.handle ? `https://sultantea.com/en/products/${p.handle}` : "https://sultantea.com/en/collections/all"
+        };
+      });
+      const withPhotos = PRODUCTS.filter(p => p.image).length;
+      statusEl.textContent = `Loaded all ${PRODUCTS.length} products (${withPhotos} with official photos) in MAD.`;
+      render();
+      return true;
+    }
+
+    async function loadFromShopify() {
+      const target = "https://sultantea.com/en/collections/all/products.json?limit=250";
+      const endpoints = [
+        target,
+        "https://api.allorigins.win/raw?url=" + encodeURIComponent(target),
+        "https://corsproxy.io/?" + encodeURIComponent(target)
+      ];
+
+      for (const url of endpoints) {
+        try {
+          const res = await fetch(url);
+          if (!res.ok) continue;
+          const data = await res.json();
+          if (applyShopifyJson(data.products)) return;
+        } catch (_) {}
+      }
+      statusEl.textContent = "Auto-fetch blocked by browser CORS. Click '1. Open JSON', save the page, then click '2. Load products.json' to display all 48 photos.";
+    }
+
+    jsonFileEl.addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const data = JSON.parse(text);
+        if (!applyShopifyJson(data.products || data)) {
+          statusEl.textContent = "Invalid Shopify products.json file.";
+        }
+      } catch (err) {
+        statusEl.textContent = "Could not parse JSON file: " + err.message;
+      }
+    });
+
+    function render() {
+      const q = searchEl.value.trim().toLowerCase();
+      const cat = catEl.value;
+      const stock = stockEl.value;
+
+      const filtered = PRODUCTS.filter(p => {
+        const matchesQ = !q || p.name.toLowerCase().includes(q) || p.variant.toLowerCase().includes(q);
+        const matchesCat = cat === "all" || p.category === cat;
+        const matchesStock = stock === "all" || p.status === stock || (stock === "in" && p.status === "sale");
+        return matchesQ && matchesCat && matchesStock;
+      });
+
+      grid.innerHTML = filtered.map(p => {
+        const badge = p.status === "sale"
+          ? `<span class="badge">Sale</span>`
+          : p.status === "out"
+          ? `<span class="badge soldout">Sold out</span>`
+          : "";
+        const thumb = p.image
+          ? `<img src="${p.image}" alt="${p.name}" loading="lazy" />`
+          : `<span>${p.name}</span>`;
+        const priceHtml = p.regularMad
+          ? `<span class="sale-price">${formatMAD(p.mad)}</span><span class="regular-price">${formatMAD(p.regularMad)}</span>`
+          : `<span>${formatMAD(p.mad)}</span>`;
+
+        return `
+          <article class="card">
+            <div class="thumb">${badge}${thumb}</div>
+            <div class="body">
+              <div class="cat">${p.category}</div>
+              <h2 class="title"><a href="${p.url}" target="_blank" rel="noopener">${p.name}</a></h2>
+              <div class="meta">Variant: ${p.variant}</div>
+              <div class="price-row">${priceHtml}</div>
+            </div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    [searchEl, catEl, stockEl].forEach(el => el.addEventListener("input", render));
+    render();
+    loadFromShopify();
+  </script>
+</body>
+</html>

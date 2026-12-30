@@ -1,0 +1,55 @@
+{
+  "expo": {
+    "name": "Sultan Tea",
+    "slug": "sultan-tea",
+    "scheme": "sultantea",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#FAF4E8",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#FAF4E8"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "ma.sultantea.mobile"
+    },
+    "android": {
+      "package": "ma.sultantea.mobile",
+      "adaptiveIcon": {
+        "backgroundColor": "#690811",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "edgeToEdgeEnabled": true
+    },
+    "web": {
+      "bundler": "metro",
+      "favicon": "./assets/favicon.png",
+      "name": "Sultan Tea"
+    },
+    "plugins": [
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#FAF4E8",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 220,
+          "resizeMode": "contain"
+        }
+      ],
+      "expo-image",
+      "./plugins/withAndroidCleartextTraffic"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "d4960cb5-9cab-40cb-865b-ff722e3aafb3"
+      }
+    }
+  }
+}

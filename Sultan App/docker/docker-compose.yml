@@ -1,0 +1,324 @@
+# =====================================================================
+#  Sultan Tea — Infrastructure polyglotte (SQL Server + MongoDB + Redis)
+#  Démarrage :  docker compose --env-file .env up -d
+#  (depuis le dossier « Sultan App/docker »)
+#
+#  Topologie :
+#    - SQL Server 2022 + initialisation du schéma (12 tables) et d'un
+#      login applicatif à moindres privilèges (sultan_api).
+#    - MongoDB 7 en replica set à 3 nœuds (rs0) + utilisateur applicatif
+#      readWrite limité à la base sultan_tea.
+#    - Redis 7 : maître + réplica (réplication AOF) + 3 Sentinelles
+#      (quorum 2) + utilisateur ACL limité aux clés « sultan:* ».
+# =====================================================================
+name: sultan-tea
+
+services:
+  # -------------------------------------------------------------------
+  # SQL Server 2022 (SGBD relationnel — transactions ACID)
+  # -------------------------------------------------------------------
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: sultan-sqlserver
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: "Developer"
+      MSSQL_SA_PASSWORD: ${SQL_SA_PASSWORD:-SultanTea_Sa_2026!}
+    ports:
+      - "${SQL_PORT:-1433}:1433"
+    volumes:
+      - sqlserver-data:/var/opt/mssql
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -b -Q \"SET NOCOUNT ON; SELECT 1\" -o /dev/null",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 25s
+    restart: unless-stopped
+
+  sqlserver-init:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: sultan-sqlserver-init
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    environment:
+      SQL_SA_PASSWORD: ${SQL_SA_PASSWORD:-SultanTea_Sa_2026!}
+      SQL_APP_PASSWORD: ${SQL_APP_PASSWORD:-SultanApi_Dev_2026!}
+    volumes:
+      - ../database/sqlserver/01_schema.sql:/init/01_schema.sql:ro
+      - ./sqlserver/02_security.sql:/init/02_security.sql:ro
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        set -e
+        SQLCMD=/opt/mssql-tools18/bin/sqlcmd
+        echo "[sqlserver-init] Application du schéma SultanTea (12 tables)…"
+        "$$SQLCMD" -S sqlserver -U sa -P "$$SQL_SA_PASSWORD" -C -b -i /init/01_schema.sql
+        echo "[sqlserver-init] Création du login applicatif à moindres privilèges…"
+        "$$SQLCMD" -S sqlserver -U sa -P "$$SQL_SA_PASSWORD" -C -b -v AppPassword="$$SQL_APP_PASSWORD" -i /init/02_security.sql
+        echo "[sqlserver-init] Terminé."
+    restart: "no"
+
+  # -------------------------------------------------------------------
+  # MongoDB 7 — replica set rs0 (3 nœuds, clé d'authentification interne)
+  # -------------------------------------------------------------------
+  mongo-key-init:
+    image: mongo:7.0
+    container_name: sultan-mongo-key-init
+    user: "0:0"
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        set -e
+        if [ ! -s /keyfile/keyfile ]; then
+          head -c 756 /dev/urandom | base64 > /keyfile/keyfile
+        fi
+        chmod 400 /keyfile/keyfile
+        chown 999:999 /keyfile/keyfile
+        echo "[mongo-key-init] Clé interne du replica set prête."
+    volumes:
+      - mongo-keyfile:/keyfile
+    restart: "no"
+
+  mongo1:
+    image: mongo:7.0
+    container_name: sultan-mongo1
+    hostname: mongo1
+    depends_on:
+      mongo-key-init:
+        condition: service_completed_successfully
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:-sultan_root}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:-SultanRoot_Dev_2026!}
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all", "--keyFile", "/etc/mongo/keyfile"]
+    ports:
+      - "${MONGO_PORT:-27017}:27017"
+    volumes:
+      - mongo1-data:/data/db
+      - mongo-keyfile:/etc/mongo:ro
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "mongosh --quiet -u \"$$MONGO_INITDB_ROOT_USERNAME\" -p \"$$MONGO_INITDB_ROOT_PASSWORD\" --authenticationDatabase admin --eval 'db.adminCommand({ ping: 1 }).ok' | grep -q 1",
+        ]
+      interval: 10s
+      timeout: 6s
+      retries: 18
+      start_period: 20s
+    restart: unless-stopped
+
+  mongo2:
+    image: mongo:7.0
+    container_name: sultan-mongo2
+    hostname: mongo2
+    depends_on:
+      mongo-key-init:
+        condition: service_completed_successfully
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all", "--keyFile", "/etc/mongo/keyfile"]
+    volumes:
+      - mongo2-data:/data/db
+      - mongo-keyfile:/etc/mongo:ro
+    restart: unless-stopped
+
+  mongo3:
+    image: mongo:7.0
+    container_name: sultan-mongo3
+    hostname: mongo3
+    depends_on:
+      mongo-key-init:
+        condition: service_completed_successfully
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all", "--keyFile", "/etc/mongo/keyfile"]
+    volumes:
+      - mongo3-data:/data/db
+      - mongo-keyfile:/etc/mongo:ro
+    restart: unless-stopped
+
+  mongo-init:
+    image: mongo:7.0
+    container_name: sultan-mongo-init
+    depends_on:
+      mongo1:
+        condition: service_healthy
+      mongo2:
+        condition: service_started
+      mongo3:
+        condition: service_started
+    environment:
+      MONGO_ROOT_USER: ${MONGO_ROOT_USER:-sultan_root}
+      MONGO_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:-SultanRoot_Dev_2026!}
+      MONGO_APP_USER: ${MONGO_APP_USER:-sultan_app}
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD:-SultanMongo_Dev_2026!}
+    volumes:
+      - ./mongo/init-replica.sh:/init/init-replica.sh:ro
+    entrypoint: ["/bin/bash", "/init/init-replica.sh"]
+    restart: "no"
+
+  # -------------------------------------------------------------------
+  # Redis 7 — maître + réplica + 3 Sentinelles (quorum 2)
+  # -------------------------------------------------------------------
+  redis-master:
+    image: redis:7.4-alpine
+    container_name: sultan-redis-master
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-SultanRedis_Dev_2026!}
+      REDIS_APP_USER: ${REDIS_APP_USER:-sultan_api}
+      REDIS_APP_PASSWORD: ${REDIS_APP_PASSWORD:-SultanRedis_App_2026!}
+    command:
+      - sh
+      - -c
+      - >
+        exec redis-server --appendonly yes --appendfsync everysec
+        --requirepass "$$REDIS_PASSWORD" --masterauth "$$REDIS_PASSWORD"
+        --user "$$REDIS_APP_USER" on ">$$REDIS_APP_PASSWORD" "~sultan:*" "+@all" "&*"
+        --protected-mode no
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis-master-data:/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG",
+        ]
+      interval: 10s
+      timeout: 4s
+      retries: 12
+      start_period: 8s
+    restart: unless-stopped
+
+  redis-replica:
+    image: redis:7.4-alpine
+    container_name: sultan-redis-replica
+    depends_on:
+      redis-master:
+        condition: service_healthy
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-SultanRedis_Dev_2026!}
+    command:
+      - sh
+      - -c
+      - >
+        exec redis-server --appendonly yes --appendfsync everysec
+        --requirepass "$$REDIS_PASSWORD" --masterauth "$$REDIS_PASSWORD"
+        --replicaof redis-master 6379 --protected-mode no
+    ports:
+      - "${REDIS_REPLICA_PORT:-6380}:6379"
+    volumes:
+      - redis-replica-data:/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli info replication | grep -q 'role:slave'",
+        ]
+      interval: 10s
+      timeout: 4s
+      retries: 12
+      start_period: 8s
+    restart: unless-stopped
+
+  sentinel-1:
+    image: redis:7.4-alpine
+    container_name: sultan-sentinel-1
+    hostname: sentinel-1
+    depends_on:
+      redis-master:
+        condition: service_healthy
+      redis-replica:
+        condition: service_started
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-SultanRedis_Dev_2026!}
+    ports:
+      - "${SENTINEL_PORT_1:-26379}:26379"
+    command:
+      - sh
+      - -c
+      - |
+        cat > /tmp/sentinel.conf <<EOF
+        port 26379
+        protected-mode no
+        sentinel resolve-hostnames yes
+        sentinel monitor sultan-master redis-master 6379 2
+        sentinel auth-pass sultan-master $$REDIS_PASSWORD
+        sentinel down-after-milliseconds sultan-master 5000
+        sentinel failover-timeout sultan-master 60000
+        sentinel parallel-syncs sultan-master 1
+        EOF
+        exec redis-server /tmp/sentinel.conf --sentinel
+    restart: unless-stopped
+
+  sentinel-2:
+    image: redis:7.4-alpine
+    container_name: sultan-sentinel-2
+    hostname: sentinel-2
+    depends_on:
+      redis-master:
+        condition: service_healthy
+      redis-replica:
+        condition: service_started
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-SultanRedis_Dev_2026!}
+    ports:
+      - "${SENTINEL_PORT_2:-26380}:26379"
+    command:
+      - sh
+      - -c
+      - |
+        cat > /tmp/sentinel.conf <<EOF
+        port 26379
+        protected-mode no
+        sentinel resolve-hostnames yes
+        sentinel monitor sultan-master redis-master 6379 2
+        sentinel auth-pass sultan-master $$REDIS_PASSWORD
+        sentinel down-after-milliseconds sultan-master 5000
+        sentinel failover-timeout sultan-master 60000
+        sentinel parallel-syncs sultan-master 1
+        EOF
+        exec redis-server /tmp/sentinel.conf --sentinel
+    restart: unless-stopped
+
+  sentinel-3:
+    image: redis:7.4-alpine
+    container_name: sultan-sentinel-3
+    hostname: sentinel-3
+    depends_on:
+      redis-master:
+        condition: service_healthy
+      redis-replica:
+        condition: service_started
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-SultanRedis_Dev_2026!}
+    ports:
+      - "${SENTINEL_PORT_3:-26381}:26379"
+    command:
+      - sh
+      - -c
+      - |
+        cat > /tmp/sentinel.conf <<EOF
+        port 26379
+        protected-mode no
+        sentinel resolve-hostnames yes
+        sentinel monitor sultan-master redis-master 6379 2
+        sentinel auth-pass sultan-master $$REDIS_PASSWORD
+        sentinel down-after-milliseconds sultan-master 5000
+        sentinel failover-timeout sultan-master 60000
+        sentinel parallel-syncs sultan-master 1
+        EOF
+        exec redis-server /tmp/sentinel.conf --sentinel
+    restart: unless-stopped
+
+volumes:
+  sqlserver-data:
+  mongo-keyfile:
+  mongo1-data:
+  mongo2-data:
+  mongo3-data:
+  redis-master-data:
+  redis-replica-data:
